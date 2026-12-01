@@ -166,6 +166,12 @@ search = '^version: "{current_version}"'
 replace = 'version: "{new_version}"'
 
 [[tool.bumpversion.files]]
+filename = "CITATION.cff"
+regex = true
+search = '^date-released: "[0-9-]+"'
+replace = 'date-released: "{now:%Y-%m-%d}"'
+
+[[tool.bumpversion.files]]
 filename = "docs/index.md"
 serialize = ["{major}.{minor}"]
 search = "Currently implemented (v{current_version})"
