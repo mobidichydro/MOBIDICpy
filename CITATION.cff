@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it using these metadata."
 type: software
-title: "MOBIDICpy"
+title: "MOBIDICpy: a physically-based distributed hydrological model"
 abstract: >-
   MOBIDIC (MOdello di Bilancio Idrologico DIstribuito e Continuo - distributed
   and continuous hydrological balance model) is a physically-based distributed
