@@ -103,8 +103,10 @@ The **forcing mode** is detected automatically from the config (exactly one of
 - `hyetograph` → a design storm is generated on the fly ([`HyetographGenerator`](reference/meteo.md))
 
 !!! note "Hyetograph start time"
-    In hyetograph mode, `--start` seeds the event start time. If it is omitted,
-    the default reference start `2000-01-01` is used.
+    In hyetograph mode, `--start` seeds the start time of the forcing series. If it is omitted,
+    the default reference start `2000-01-01` is used. When `hyetograph.warmup_hours`
+    is greater than zero, the series begins with the warm-up period and the rainfall
+    starts `warmup_hours` after this time.
 
 ### `mobidic calibration`
 
@@ -144,7 +146,7 @@ mobidic hyetograph <config.yaml> [--start DATE] [--log-level LEVEL]
 
 | Option | Description |
 | --- | --- |
-| `--start` | Reference event start time (ISO date). Default: `2000-01-01`. |
+| `--start` | Reference start time of the series, including the warm-up period (ISO date). Default: `2000-01-01`. |
 
 ### `mobidic convert-meteo`
 
