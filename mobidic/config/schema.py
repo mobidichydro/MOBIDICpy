@@ -607,8 +607,19 @@ class HyetographConfig(BaseModel):
     a_raster: PathField = Field(..., description="Path to GeoTIFF raster with IDF 'a' parameter (scale factor)")
     n_raster: PathField = Field(..., description="Path to GeoTIFF raster with IDF 'n' parameter (shape/exponent)")
     k_raster: PathField = Field(..., description="Path to GeoTIFF raster with IDF 'k' parameter (return period factor)")
-    duration_hours: int = Field(..., description="Total duration of the simulation in hours")
-    rainfall_duration: float = Field(..., description="Duration of the rainfall event in hours (<= duration_hours)")
+    warmup_hours: int = Field(
+        0,
+        description="Duration of the dry warm-up period preceding the rainfall event in hours "
+        "(multiple of timestep_hours)",
+    )
+    duration_hours: int = Field(
+        ..., description="Total duration of the simulation in hours, excluding the warm-up period"
+    )
+    rainfall_duration: float = Field(
+        ...,
+        description="Duration of the rainfall event in hours, starting from the end of the warm-up period "
+        "(<= duration_hours)",
+    )
     ka: float = Field(1.0, description="Areal reduction factor (ARF) coefficient")
     hyetograph_type: Literal["chicago", "rectangular"] = Field(
         "chicago",
@@ -628,6 +639,14 @@ class HyetographConfig(BaseModel):
         """Validate that duration and timestep are positive."""
         if v <= 0:
             raise ValueError("Value must be a positive integer")
+        return v
+
+    @field_validator("warmup_hours")
+    @classmethod
+    def check_non_negative_warmup(cls, v: int) -> int:
+        """Validate that warmup_hours is not negative."""
+        if v < 0:
+            raise ValueError("warmup_hours must be non-negative")
         return v
 
     @field_validator("rainfall_duration")
@@ -661,6 +680,10 @@ class HyetographConfig(BaseModel):
             raise ValueError(
                 f"rainfall_duration ({self.rainfall_duration} h) cannot exceed "
                 f"duration_hours ({self.duration_hours} h)."
+            )
+        if self.warmup_hours % self.timestep_hours != 0:
+            raise ValueError(
+                f"warmup_hours ({self.warmup_hours} h) must be a multiple of timestep_hours ({self.timestep_hours} h)."
             )
         if self.hyetograph_type == "chicago" and self.r_chicago is None:
             raise ValueError("r_chicago is required when hyetograph_type='chicago'.")
