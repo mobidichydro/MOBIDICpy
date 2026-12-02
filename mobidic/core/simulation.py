@@ -1340,7 +1340,9 @@ class Simulation:
 
         Args:
             start_date: Simulation start date (YYYY-MM-DD or datetime)
-            end_date: Simulation end date (YYYY-MM-DD or datetime)
+            end_date: Simulation end date (YYYY-MM-DD or datetime). It is the time of the last
+                time step. If it equals the end of a design storm, the last time step is the one
+                that ends at end_date.
             save_states_interval: Interval for saving states [s]. If None, use config value.
             save_report_interval: Interval for saving reports [s]. If None, use config value.
 
@@ -1361,6 +1363,12 @@ class Simulation:
             start_date = datetime.fromisoformat(start_date)
         if isinstance(end_date, str):
             end_date = datetime.fromisoformat(end_date)
+
+        # Design storms: forcing.end_date is the end of the last rainfall interval, so the last
+        # time step must start one dt earlier
+        if self.forcing_mode == "raster" and self.forcing.time_interval is not None:
+            if end_date == self.forcing.end_date:
+                end_date = max(start_date, end_date - timedelta(seconds=self.dt))
 
         # Initialize state (skip if already set via set_initial_state())
         if self.state is None:
