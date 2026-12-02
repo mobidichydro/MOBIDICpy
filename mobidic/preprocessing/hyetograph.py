@@ -497,8 +497,11 @@ class HyetographGenerator:
       the peak at the end.
     - ``rectangular``: constant-intensity storm over the rainfall duration.
 
-    The rainfall event spans ``rainfall_duration`` hours; if the total
-    ``duration_hours`` is longer, the remaining timesteps are dry (zero precipitation).
+    An optional dry warm-up period of ``warmup_hours`` that occurs before the rainfall event, so
+    that the initial conditions are propagated before the event. The rainfall event
+    starts at the end of the warm-up and lasts for ``rainfall_duration`` hours; if
+    ``duration_hours`` (which excludes the warm-up) is longer, the remaining timesteps
+    are dry (zero precipitation).
 
     The total precipitation depth for a given duration is computed as:
         DDF(t) = ka * k * a * t^n
@@ -637,13 +640,14 @@ class HyetographGenerator:
 
         All parameters (duration, timestep, method, IDF rasters, output path) are
         read from the configuration file. Only the start time needs to be specified.
-        The start time is a reference datetime for the hyetograph event.
+        The start time is the reference datetime of the first timestep, i.e. the
+        beginning of the warm-up period when ``warmup_hours`` is greater than zero.
 
         Args:
             config: MOBIDICConfig object with hyetograph configuration section
             base_path: Base path for resolving relative paths in config (typically
                 the directory containing the config file)
-            start_time: Start datetime for the hyetograph
+            start_time: Start datetime of the series (beginning of the warm-up period)
             preload: If True, preload all data into memory for fast access
                 (default: True, recommended for normal use)
 
@@ -712,6 +716,7 @@ class HyetographGenerator:
 
         logger.info("Generating hyetograph forcing from configuration")
         logger.debug(f"  Base path: {base_path}")
+        logger.debug(f"  Warm-up: {hyeto_config.warmup_hours} hours")
         logger.debug(f"  Duration: {hyeto_config.duration_hours} hours")
         logger.debug(f"  Rainfall duration: {hyeto_config.rainfall_duration} hours")
         logger.debug(f"  Timestep: {hyeto_config.timestep_hours} hour(s)")
@@ -731,6 +736,7 @@ class HyetographGenerator:
         # Prepare metadata from config
         add_metadata = {
             "hyetograph_method": hyeto_config.hyetograph_type,
+            "warmup_hours": hyeto_config.warmup_hours,
             "duration_hours": hyeto_config.duration_hours,
             "rainfall_duration_hours": hyeto_config.rainfall_duration,
             "timestep_hours": hyeto_config.timestep_hours,
@@ -758,6 +764,7 @@ class HyetographGenerator:
             r_chicago=hyeto_config.r_chicago,
             add_metadata=add_metadata,
             preload=preload,
+            warmup_hours=hyeto_config.warmup_hours,
         )
 
         return forcing
@@ -770,18 +777,23 @@ class HyetographGenerator:
         method: Literal["chicago", "rectangular"] = "chicago",
         timestep_hours: int = 1,
         r_chicago: float | None = None,
+        warmup_hours: int = 0,
     ) -> tuple[list[datetime], np.ndarray]:
         """Generate hyetograph precipitation time series.
 
-        The rainfall event spans ``rainfall_duration`` hours. If ``duration_hours``
-        is longer, the remaining timesteps are dry (zero precipitation), which is
-        useful to let the flood wave propagate through the network after the storm.
+        The series starts with a dry warm-up period of ``warmup_hours``, followed by
+        the rainfall event, which lasts for ``rainfall_duration`` hours. If
+        ``duration_hours`` is longer, the remaining timesteps are dry (zero
+        precipitation), which is useful to let the flood wave propagate through the
+        network after the storm. The total length of the series is
+        ``warmup_hours + duration_hours``.
 
         Args:
-            duration_hours: Total duration of the output time series in hours
-            start_time: Start datetime for the hyetograph
-            rainfall_duration: Duration of the rainfall event in hours. Must be
-                <= duration_hours. If None, defaults to duration_hours (rain for
+            duration_hours: Duration of the output time series in hours, excluding
+                the warm-up period
+            start_time: Start datetime of the series (beginning of the warm-up period)
+            rainfall_duration: Duration of the rainfall event in hours, starting from
+                the end of the warm-up period. Must be <= duration_hours. If None, defaults to duration_hours (rain for
                 the whole series).
             method: Hyetograph construction method, either "chicago" or "rectangular".
             timestep_hours: Time step in hours (default: 1)
@@ -789,6 +801,9 @@ class HyetographGenerator:
                 Chicago method, in [0, 1] (0 = peak at start / decreasing,
                 0.5 = centered, 1 = peak at end / increasing). Required when
                 method="chicago", ignored for "rectangular".
+            warmup_hours: Duration of the dry warm-up period preceding the rainfall
+                event in hours. Must be non-negative and a multiple of
+                timestep_hours (default: 0).
 
         Returns:
             Tuple of (times, precipitation) where:
@@ -797,8 +812,9 @@ class HyetographGenerator:
 
         Raises:
             ValueError: If method is not supported, if r_chicago is missing or out
-                of range for the Chicago method, or if rainfall_duration exceeds
-                duration_hours.
+                of range for the Chicago method, if rainfall_duration exceeds
+                duration_hours, or if warmup_hours is negative or not a multiple of
+                timestep_hours.
 
         Notes:
             - Precipitation values are in mm/h (intensity)
@@ -820,6 +836,14 @@ class HyetographGenerator:
                 f"rainfall_duration ({rainfall_duration} h) cannot exceed duration_hours ({duration_hours} h)."
             )
 
+        if warmup_hours < 0:
+            raise ValueError("warmup_hours must be non-negative.")
+
+        if warmup_hours % timestep_hours != 0:
+            raise ValueError(
+                f"warmup_hours ({warmup_hours} h) must be a multiple of timestep_hours ({timestep_hours} h)."
+            )
+
         if method == "chicago":
             if r_chicago is None:
                 raise ValueError("r_chicago is required for the 'chicago' method.")
@@ -827,7 +851,7 @@ class HyetographGenerator:
                 raise ValueError("r_chicago must be in range [0, 1].")
 
         logger.info(
-            f"Generating {method} hyetograph: duration={duration_hours}h, "
+            f"Generating {method} hyetograph: warmup={warmup_hours}h, duration={duration_hours}h, "
             f"rainfall_duration={rainfall_duration}h, timestep={timestep_hours}h, "
             f"r_chicago={r_chicago}, start={start_time}"
         )
@@ -839,6 +863,7 @@ class HyetographGenerator:
             method=method,
             timestep_hours=timestep_hours,
             r_chicago=r_chicago,
+            warmup_hours=warmup_hours,
         )
 
     def _ddf_depth(self, d: float) -> np.ndarray:
@@ -894,30 +919,35 @@ class HyetographGenerator:
         method: str,
         timestep_hours: int,
         r_chicago: float | None,
+        warmup_hours: int,
     ) -> tuple[list[datetime], np.ndarray]:
         """Construct the hyetograph intensity time series.
 
         Rainfall increments are computed over intervals of width ``timestep_hours``
         spanning ``rainfall_duration`` (the last interval is clipped to the exact
         rainfall duration), then padded with dry timesteps up to ``duration_hours``.
+        The dry timesteps of the warm-up period are added before the rainfall event.
 
         Args:
-            duration_hours: Total duration of the output series [hours]
+            duration_hours: Duration of the output series, excluding the warm-up [hours]
             start_time: Start datetime
             rainfall_duration: Rainfall event duration [hours]
             method: "chicago" or "rectangular"
             timestep_hours: Time step [hours]
             r_chicago: Peak position for the Chicago method (ignored for rectangular)
+            warmup_hours: Duration of the dry warm-up period [hours]
 
         Returns:
             Tuple of (times, precipitation) where precipitation is in mm/h
         """
         nrows, ncols = self.idf_params.shape
 
-        # Total number of output timesteps and rainfall timesteps
-        n_total = int(duration_hours // timestep_hours)
+        # Number of warm-up, event (rainfall + dry tail), rainfall and total output timesteps
+        n_warmup = int(warmup_hours // timestep_hours)
+        n_event = int(duration_hours // timestep_hours)
         n_rain = int(np.ceil(rainfall_duration / timestep_hours - 1e-9))
-        n_rain = min(n_rain, n_total)
+        n_rain = min(n_rain, n_event)
+        n_total = n_warmup + n_event
 
         # Interval edges within the rainfall event (last edge clipped to rainfall_duration)
         t_edges = np.minimum(np.arange(n_rain + 1) * timestep_hours, rainfall_duration)
@@ -925,7 +955,7 @@ class HyetographGenerator:
         # Total depth at the rainfall duration
         ddf_total = self._ddf_depth(rainfall_duration)
 
-        # Incremental precipitation depth [mm] per timestep
+        # Incremental precipitation depth [mm] per timestep (rainfall starts after the warm-up)
         increments = np.zeros((n_total, nrows, ncols))
 
         if method == "rectangular":
@@ -933,13 +963,13 @@ class HyetographGenerator:
             intensity_const = ddf_total / rainfall_duration  # [mm/h]
             for j in range(n_rain):
                 dt_j = t_edges[j + 1] - t_edges[j]
-                increments[j, :, :] = intensity_const * dt_j
+                increments[n_warmup + j, :, :] = intensity_const * dt_j
         else:
             # Chicago: increments are differences of the cumulative curve
             c_prev = self._chicago_cumulative(t_edges[0], rainfall_duration, r_chicago, ddf_total)
             for j in range(n_rain):
                 c_next = self._chicago_cumulative(t_edges[j + 1], rainfall_duration, r_chicago, ddf_total)
-                increments[j, :, :] = c_next - c_prev
+                increments[n_warmup + j, :, :] = c_next - c_prev
                 c_prev = c_next
 
         # Numerical cleanup: remove tiny negative values from rounding (leaves NaN untouched)
@@ -956,9 +986,9 @@ class HyetographGenerator:
         # Generate times
         times = [start_time + timedelta(hours=i * timestep_hours) for i in range(n_total)]
 
-        peak = precip_intensity[:n_rain] if n_rain > 0 else precip_intensity
+        peak = precip_intensity[n_warmup : n_warmup + n_rain] if n_rain > 0 else precip_intensity
         logger.success(
-            f"Hyetograph generated: {n_total} timesteps ({n_rain} wet), "
+            f"Hyetograph generated: {n_total} timesteps ({n_warmup} warm-up, {n_rain} wet), "
             f"total depth range=[{np.nanmin(ddf_total):.1f}, {np.nanmax(ddf_total):.1f}] mm, "
             f"peak intensity range=[{np.nanmin(peak):.2f}, {np.nanmax(peak):.2f}] mm/h"
         )
@@ -976,6 +1006,7 @@ class HyetographGenerator:
         r_chicago: float | None = None,
         add_metadata: dict | None = None,
         preload: bool = True,
+        warmup_hours: int = 0,
     ) -> "MeteoRaster":
         """Generate hyetograph and return as MeteoRaster ready for simulation.
 
@@ -984,11 +1015,12 @@ class HyetographGenerator:
         workflow for design storm simulations.
 
         Args:
-            duration_hours: Total duration of the output series in hours
-            start_time: Start datetime for the hyetograph
+            duration_hours: Duration of the output series in hours, excluding the
+                warm-up period
+            start_time: Start datetime of the series (beginning of the warm-up period)
             output_path: Path for output NetCDF file
-            rainfall_duration: Duration of the rainfall event in hours (<= duration_hours).
-                If None, defaults to duration_hours.
+            rainfall_duration: Duration of the rainfall event in hours, starting from
+                the end of the warm-up period (<= duration_hours). If None, defaults to duration_hours.
             method: Hyetograph construction method, "chicago" or "rectangular"
                 (default: "chicago")
             timestep_hours: Time step in hours (default: 1)
@@ -997,6 +1029,9 @@ class HyetographGenerator:
             add_metadata: Optional dictionary of additional global attributes
             preload: If True, preload all data into memory for fast access
                 (default: True, recommended for normal use)
+            warmup_hours: Duration of the dry warm-up period preceding the rainfall
+                event in hours. Must be non-negative and a multiple of
+                timestep_hours (default: 0).
 
         Returns:
             MeteoRaster object ready for use in Simulation
@@ -1039,6 +1074,7 @@ class HyetographGenerator:
             method=method,
             timestep_hours=timestep_hours,
             r_chicago=r_chicago,
+            warmup_hours=warmup_hours,
         )
 
         # Save to NetCDF
