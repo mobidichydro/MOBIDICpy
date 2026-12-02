@@ -255,6 +255,28 @@ def test_run_simulation_with_raster(sample_raster_forcing, sample_gisdata, sampl
     assert np.all(discharge_values >= 0)
 
 
+@pytest.mark.parametrize(("design_storm", "n_expected"), [(True, 8), (False, 5)])
+def test_run_to_forcing_end_date(sample_raster_forcing, sample_gisdata, sample_config, design_storm, n_expected):
+    """A run to forcing.end_date covers the last interval of a design storm; other rasters are unaffected."""
+    with xr.open_dataset(sample_raster_forcing) as ds:
+        ds = ds.load().isel(time=slice(0, 2))
+    if design_storm:
+        ds.attrs["design_storm_interval_seconds"] = 3600.0
+    path = sample_raster_forcing.parent / "two_hours.nc"
+    ds.to_netcdf(path)
+
+    forcing = MeteoRaster.from_netcdf(path)
+    assert forcing.end_date == datetime(2023, 1, 1, 2 if design_storm else 1)
+
+    results = Simulation(sample_gisdata, forcing, sample_config).run(forcing.start_date, forcing.end_date)
+    assert len(results.time_series["time"]) == n_expected
+
+    # An explicit end date that differs from the end of the series is the time of the last step
+    sim = Simulation(sample_gisdata, forcing, sample_config)
+    results = sim.run(datetime(2023, 1, 1), datetime(2023, 1, 1, 0, 30))
+    assert len(results.time_series["time"]) == 3
+
+
 def test_time_indices_not_precomputed_for_raster(sample_raster_forcing, sample_gisdata, sample_config):
     """Test that time indices are not precomputed in raster mode."""
     forcing = MeteoRaster.from_netcdf(sample_raster_forcing)

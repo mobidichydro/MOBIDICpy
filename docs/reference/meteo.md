@@ -33,6 +33,7 @@ Use for design storm simulations with synthetic precipitation from IDF curves.
 - **IDF-based generation**: Constructs precipitation from spatially distributed IDF parameters (a, n, k)
 - **Methods**: Currently implements the Chicago and Rectangular hyetograph methods
 - **Areal reduction**: Applies areal reduction factor (ARF) coefficient for spatial averaging
+- **Warm-up period**: An optional dry period (`warmup_hours`) that precedes the rainfall event, so that the initial conditions are propagated before the event
 - **Auto-resampling**: IDF parameter rasters are automatically resampled to match the model grid
 - **Best for**: Design flood simulations, flood mapping, infrastructure sizing
 
@@ -260,13 +261,18 @@ hyetograph:
   a_raster: idf/a.tif        # IDF 'a' parameter raster
   n_raster: idf/n.tif        # IDF 'n' parameter raster
   k_raster: idf/k30.tif      # Return period factor raster (e.g., 30-year)
-  duration_hours: 100        # Total simulation duration
-  rainfall_duration: 5       # Rainfall event duration (<= duration_hours)
+  warmup_hours: 24           # Dry warm-up before the rainfall (optional, default: 0)
+  duration_hours: 100        # Total simulation duration, excluding the warm-up
+  rainfall_duration: 5       # Rainfall event duration, from the end of the warm-up (<= duration_hours)
   timestep_hours: 1          # Time step
   hyetograph_type: rectangular   # Hyetograph method ('chicago' or 'rectangular')
   r_chicago: 0.5             # Peak position in [0, 1] (required for 'chicago')
   ka: 1.0                    # Areal reduction factor
 ```
+
+The forcing series spans `warmup_hours + duration_hours` and begins at `start_time`; the rainfall event begins at `start_time + warmup_hours`. The value of `warmup_hours` must be a multiple of `timestep_hours`.
+
+Each precipitation value of a design storm is applied from its timestamp over the full `timestep_hours` interval, also when the simulation time step is shorter. The simulation time step should be a submultiple of `timestep_hours`. Any other raster forcing is sampled with the nearest timestamp.
 
 ### Example 7: Generate hyetograph with manual parameters
 
@@ -295,6 +301,7 @@ forcing = generator.generate_forcing(
     method="rectangular",
     timestep_hours=1,
     r_chicago=0.5,
+    warmup_hours=24,           # Rainfall starts 24 h after start_time
     add_metadata={"return_period": "30 years"}
 )
 
@@ -311,6 +318,7 @@ For complete control over generation and export:
 
 ```python
 from datetime import datetime
+import numpy as np
 from mobidic import MeteoRaster
 from mobidic.preprocessing.hyetograph import HyetographGenerator
 
@@ -331,13 +339,14 @@ times, precipitation = generator.generate(
     method="rectangular",
     timestep_hours=1,
     r_chicago=0.5,
+    warmup_hours=24,
 )
 
 # Inspect generated data
 print(f"Time steps: {len(times)}")
 print(f"Precipitation shape: {precipitation.shape}")  # (time, y, x)
-print(f"Peak intensity: {precipitation[0].max():.2f} mm/h")
-print(f"Total depth: {precipitation.sum(axis=0).max():.1f} mm")
+print(f"Peak intensity: {np.nanmax(precipitation):.2f} mm/h")
+print(f"Total depth: {np.nanmax(precipitation.sum(axis=0)):.1f} mm")
 
 # Save to NetCDF with custom metadata
 generator.to_netcdf(

@@ -3,10 +3,12 @@
 import numpy as np
 import pytest
 import xarray as xr
-from datetime import datetime
+from datetime import datetime, timedelta
+from types import SimpleNamespace
 import rasterio
 from rasterio.transform import from_bounds
 
+from mobidic.config import HyetographConfig
 from mobidic.preprocessing.hyetograph import (
     IDFParameters,
     HyetographGenerator,
@@ -694,6 +696,174 @@ def test_hyetograph_rainfall_shorter_than_duration():
     # Total depth equals the DDF at the rainfall duration, not the full duration
     ddf_rain = 1.0 * 2.0 * 30.0 * (rainfall**0.5)
     assert np.isclose(np.sum(cell), ddf_rain, rtol=1e-10)
+
+
+@pytest.mark.parametrize(("method", "r_chicago"), [("chicago", 0.3), ("rectangular", None)])
+@pytest.mark.parametrize("timestep", [1, 2])
+def test_hyetograph_warmup_shifts_rainfall(method, r_chicago, timestep):
+    """The warm-up prepends dry timesteps and leaves the event unchanged."""
+    gen = HyetographGenerator(_uniform_params(), ka=0.8)
+    start = datetime(2023, 1, 1)
+    kwargs = {"rainfall_duration": 5, "method": method, "r_chicago": r_chicago, "timestep_hours": timestep}
+
+    times_ref, precip_ref = gen.generate(12, start, **kwargs)
+    times, precip = gen.generate(12, start, warmup_hours=6, **kwargs)
+
+    # duration_hours excludes the warm-up
+    n_warmup = 6 // timestep
+    assert len(times) == precip.shape[0] == n_warmup + len(times_ref)
+
+    # The series begins at start_time, the rainfall event after the warm-up
+    assert times[0] == start
+    assert times[n_warmup] == start + timedelta(hours=6)
+    assert np.all(precip[:n_warmup] == 0.0)
+    assert np.all(precip[n_warmup] > 0.0)
+    np.testing.assert_array_equal(precip[n_warmup:], precip_ref)
+
+
+def test_hyetograph_warmup_default_is_zero():
+    """Without warmup_hours, the rainfall starts at the first timestep."""
+    gen = HyetographGenerator(_uniform_params())
+    times, precip = gen.generate(4, datetime(2023, 1, 1), method="rectangular")
+    assert len(times) == 4
+    assert np.all(precip[0] > 0.0)
+
+
+def test_hyetograph_warmup_rainfall_limited_by_duration():
+    """rainfall_duration is compared with duration_hours, not with the total series length."""
+    gen = HyetographGenerator(_uniform_params())
+    with pytest.raises(ValueError, match="cannot exceed duration_hours"):
+        gen.generate(6, datetime(2023, 1, 1), rainfall_duration=8, method="rectangular", warmup_hours=12)
+
+
+def test_hyetograph_warmup_invalid():
+    """Negative warm-up and warm-up not aligned with the timestep are rejected."""
+    gen = HyetographGenerator(_uniform_params())
+    with pytest.raises(ValueError, match="non-negative"):
+        gen.generate(6, datetime(2023, 1, 1), method="rectangular", warmup_hours=-1)
+    with pytest.raises(ValueError, match="multiple of timestep_hours"):
+        gen.generate(6, datetime(2023, 1, 1), method="rectangular", warmup_hours=3, timestep_hours=2)
+
+
+def test_hyetograph_warmup_nan_mask():
+    """The basin mask is applied to the warm-up timesteps as well."""
+    params = _uniform_params()
+    params.a[0, 0] = np.nan
+    gen = HyetographGenerator(params)
+    _, precip = gen.generate(4, datetime(2023, 1, 1), method="rectangular", warmup_hours=2)
+    assert np.all(np.isnan(precip[:, 0, 0]))
+    assert np.all(precip[:2, 1, 1] == 0.0)
+
+
+def test_hyetograph_from_config_warmup(sample_idf_rasters_different_resolution, sample_reference_raster, tmp_path):
+    """warmup_hours is read from the configuration and recorded in the NetCDF file."""
+    idf_paths, _ = sample_idf_rasters_different_resolution
+    ref_path, _ = sample_reference_raster
+    config = SimpleNamespace(
+        paths=SimpleNamespace(hyetograph=tmp_path / "hyetograph.nc"),
+        raster_files=SimpleNamespace(dtm=ref_path),
+        hyetograph=HyetographConfig(
+            a_raster=idf_paths["a"],
+            n_raster=idf_paths["n"],
+            k_raster=idf_paths["k"],
+            warmup_hours=10,
+            duration_hours=24,
+            rainfall_duration=5,
+            hyetograph_type="rectangular",
+        ),
+    )
+    start = datetime(2000, 1, 1)
+    forcing = HyetographGenerator.from_config(config, base_path=tmp_path, start_time=start)
+
+    assert forcing.start_date == start
+    assert forcing.end_date == start + timedelta(hours=34)  # end of the last interval
+    assert forcing.ds.attrs["warmup_hours"] == 10
+    wet = np.nanmax(forcing.ds["precipitation"].values, axis=(1, 2)) > 0
+    np.testing.assert_array_equal(np.flatnonzero(wet), np.arange(10, 15))
+    forcing.close()
+
+
+@pytest.mark.parametrize("preload", [True, False])
+@pytest.mark.parametrize("warmup", [0, 10])
+@pytest.mark.parametrize("timestep", [1, 2])
+@pytest.mark.parametrize("dt_minutes", [15, 30, 60])
+def test_hyetograph_interval_sampling(tmp_path, warmup, timestep, dt_minutes, preload):
+    """Sub-interval sampling conserves the storm depth and starts the rainfall on time."""
+    gen = HyetographGenerator(_uniform_params())
+    start = datetime(2000, 1, 1)
+    forcing = gen.generate_forcing(
+        duration_hours=6,
+        start_time=start,
+        output_path=tmp_path / "storm.nc",
+        method="chicago",
+        r_chicago=0,
+        timestep_hours=timestep,
+        warmup_hours=warmup,
+        preload=preload,
+    )
+    assert forcing.end_date == start + timedelta(hours=warmup + 6)
+
+    n_steps = (warmup + 6) * 60 // dt_minutes
+    times = [start + timedelta(minutes=i * dt_minutes) for i in range(n_steps)]
+    rain = np.array([forcing.get_timestep(t, "precipitation")[2, 2] for t in times])
+
+    assert np.isclose(rain.sum() * dt_minutes / 60, 2.0 * 30.0 * 6**0.5, rtol=1e-6)
+    assert times[np.flatnonzero(rain)[0]] == start + timedelta(hours=warmup)
+    forcing.close()
+
+
+def test_hyetograph_interval_sampling_outside_period(tmp_path):
+    """Outside the design storm the precipitation is zero and the basin mask is preserved."""
+    params = _uniform_params()
+    params.a[0, 0] = np.nan
+    start = datetime(2000, 1, 1)
+    forcing = HyetographGenerator(params).generate_forcing(4, start, tmp_path / "storm.nc", method="rectangular")
+    for time in (start - timedelta(minutes=15), start + timedelta(hours=4)):
+        grid = forcing.get_timestep(time, "precipitation")
+        assert np.isnan(grid[0, 0])
+        assert grid[2, 2] == 0.0
+    forcing.close()
+
+
+def test_hyetograph_single_timestep_interval(tmp_path):
+    """The interval is recorded also for a series with a single timestep."""
+    start = datetime(2000, 1, 1)
+    forcing = HyetographGenerator(_uniform_params()).generate_forcing(
+        2, start, tmp_path / "storm.nc", method="rectangular", timestep_hours=2
+    )
+    assert len(forcing.ds.time) == 1
+    assert forcing.end_date == start + timedelta(hours=2)
+    forcing.close()
+
+
+class TestHyetographConfigWarmup:
+    """Validation of warmup_hours in the configuration schema."""
+
+    @staticmethod
+    def _make(**kwargs):
+        base = {
+            "a_raster": "a.tif",
+            "n_raster": "n.tif",
+            "k_raster": "k.tif",
+            "duration_hours": 24,
+            "rainfall_duration": 5,
+            "hyetograph_type": "rectangular",
+        }
+        return HyetographConfig(**(base | kwargs))
+
+    def test_default(self):
+        assert self._make().warmup_hours == 0
+
+    def test_valid(self):
+        assert self._make(warmup_hours=12, timestep_hours=2).warmup_hours == 12
+
+    def test_negative(self):
+        with pytest.raises(ValueError, match="non-negative"):
+            self._make(warmup_hours=-1)
+
+    def test_not_multiple_of_timestep(self):
+        with pytest.raises(ValueError, match="multiple of timestep_hours"):
+            self._make(warmup_hours=3, timestep_hours=2)
 
 
 # ============================================================================

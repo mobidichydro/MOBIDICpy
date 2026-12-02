@@ -320,12 +320,19 @@ hyetograph:
   # [full pathname to .tif file, eg: idf/k30.tif]
   k_raster: idf/k30.tif
 
-  # REQUIRED: Total duration of the simulation in hours
+  # OPTIONAL: Duration of the warm-up period in hours.
+  # It must be a multiple of timestep_hours.
+  # [non-negative integer, eg: 24, 48, default: 0]
+  warmup_hours: 0
+
+  # REQUIRED: Total duration of the simulation in hours, excluding the warm-up period
   # [positive integer, eg: 48, 96]
   duration_hours: 96
 
-  # REQUIRED: Duration of the rainfall event in hours (must be <= duration_hours).
-  # Timesteps after the rainfall event are dry, letting the flood wave propagate.
+  # REQUIRED: Duration of the rainfall event in hours, starting from the end of the
+  # warm-up period (must be <= duration_hours).
+  # Subsequent timesteps are assumed to be without any further rainfall input,
+  # allowing the flood wave to propagate until the end of the simulation.
   # [positive number, eg: 2, 5]
   rainfall_duration: 5
 
