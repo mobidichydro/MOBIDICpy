@@ -27,7 +27,8 @@ def register(subparsers: _SubParsersAction) -> None:
         "--start",
         default=None,
         help="Override simulation start (ISO date, e.g., 2024-01-01). Default: first date available in forcing. "
-        f"For hyetograph forcing, seeds the event start time (default {DEFAULT_HYETOGRAPH_START.date()}).",
+        f"For hyetograph forcing, seeds the start of the series, including the warm-up period "
+        f"(default {DEFAULT_HYETOGRAPH_START.date()}).",
     )
     parser.add_argument(
         "--end",
