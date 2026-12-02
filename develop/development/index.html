@@ -1432,23 +1432,27 @@
 
 <h1 id="mobidicpy-developer-documentation"><code>mobidicpy</code> developer documentation</h1>
 <h2 id="development-install">Development install</h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Create a virtual environment, e.g. with</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Create a virtual environment, e.g., with</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>python<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>env
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># activate virtual environment</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># Activate virtual environment (Linux/macOS)</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="nb">source</span><span class="w"> </span>env/bin/activate
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="c1"># make sure to have a recent version of pip and setuptools</span>
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span>pip<span class="w"> </span>setuptools
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="c1"># Activate virtual environment (Windows PowerShell)</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>env<span class="se">\S</span>cripts<span class="se">\A</span>ctivate.ps1
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="c1"># (from the project root directory)</span>
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="c1"># install mobidicpy as an editable package with development dependencies</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--no-cache-dir<span class="w"> </span>--editable<span class="w"> </span>.<span class="o">[</span>dev<span class="o">]</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="c1"># Make sure to have a recent version of pip and setuptools</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span>pip<span class="w"> </span>setuptools
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="c1"># (from the project root directory)</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="c1"># Install mobidicpy as an editable package with development and calibration dependencies</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="c1"># (the calibration dependencies are required to run the tests)</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--no-cache-dir<span class="w"> </span>--editable<span class="w"> </span><span class="s2">".[dev,calibration]"</span>
 </code></pre></div>
 <p>Alternatively, if you prefer using the Makefile:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>make<span class="w"> </span>install-dev
 </code></pre></div>
-<p>Afterwards check that the install directory is present in the <code>PATH</code> environment variable.</p>
+<p>This also installs the documentation dependencies and downloads the PEST++ executables.</p>
 <h2 id="running-the-tests">Running the tests</h2>
 <p>There are two ways to run tests.</p>
 <p>The first way requires an activated virtual environment with the development tools installed:</p>
@@ -1494,7 +1498,7 @@ activated virtual environment with the development tools installed.</p>
 </code></pre></div>
 <h2 id="testing-docs-locally">Testing docs locally</h2>
 <p>To build the documentation locally, first make sure <code>mkdocs</code> and its dependencies are installed:
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>.<span class="o">[</span>doc<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">".[doc]"</span>
 </code></pre></div></p>
 <p>Or using the Makefile:
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>make<span class="w"> </span>install-doc
@@ -1517,24 +1521,22 @@ activated virtual environment with the development tools installed.</p>
 <a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>make<span class="w"> </span>bump-minor<span class="w">  </span><span class="c1"># bumps from e.g. 0.3.2 to 0.4.0</span>
 <a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>make<span class="w"> </span>bump-patch<span class="w">  </span><span class="c1"># bumps from e.g. 0.3.2 to 0.3.3</span>
 </code></pre></div>
-<p>After bumping the version, push the commit and tag to GitHub:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="c1"># --follow-tags pushes only annotated tags reachable from the commits being pushed</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>git<span class="w"> </span>push<span class="w"> </span>origin<span class="w"> </span>main<span class="w"> </span>--follow-tags
-</code></pre></div>
+<p>Bump the version and commit the change to the <code>main</code> branch, then go to <a href="#making-a-release">Making a release</a>.</p>
 <h2 id="making-a-release">Making a release</h2>
-<p>This section describes how to make a release in 2 parts:</p>
-<ol>
-<li>Preparation</li>
-<li>Making a release on GitHub</li>
-</ol>
+<p>This section describes how to make a release:</p>
 <h3 id="12-preparation">(1/2) Preparation</h3>
 <ol>
-<li>Verify that the information in CITATION.cff is correct.</li>
-<li>Make sure the <a href="#versioning">version has been updated</a>.</li>
-<li>Run the unit tests with <code>pytest -v</code></li>
+<li>Verify that the information in CITATION.cff is updated.</li>
+<li>Make sure the <a href="#versioning">version has been updated</a> and pushed to <code>main</code>.</li>
+<li>Run the unit tests with <code>pytest -v</code>.</li>
 </ol>
 <h3 id="22-github">(2/2) GitHub</h3>
-<p>Make a <a href="https://github.com/mobidichydro/mobidicpy/releases/new">release on GitHub</a>. </p>
+<p>Make a <a href="https://github.com/mobidichydro/mobidicpy/releases/new">release on GitHub</a>, creating a new tag <code>vX.Y.Z</code> (e.g. <code>v0.3.3</code>) with <code>main</code> as the target.</p>
+<p>Publishing the release (not marked as a pre-release) triggers the workflows that:</p>
+<ul>
+<li>upload the package to <a href="https://pypi.org/project/mobidicpy/">PyPI</a>;</li>
+<li>deploy the documentation for that version.</li>
+</ul>
 
 
 
