@@ -37,8 +37,8 @@ make install-calib
 # or manually:
 pip install .[calibration] && get-pestpp :pyemu
 
-# For development with all dependencies
-pip install --no-cache-dir --editable .[dev]
+# For development (includes the packages needed by the tests)
+pip install --no-cache-dir --editable ".[dev,calibration]"
 ```
 
 ### Basic Usage
