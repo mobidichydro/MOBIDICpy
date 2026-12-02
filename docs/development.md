@@ -3,18 +3,22 @@
 ## Development install
 
 ```shell
-# Create a virtual environment, e.g. with
+# Create a virtual environment, e.g., with
 python -m venv env
 
-# activate virtual environment
+# Activate virtual environment (Linux/macOS)
 source env/bin/activate
 
-# make sure to have a recent version of pip and setuptools
+# Activate virtual environment (Windows PowerShell)
+env\Scripts\Activate.ps1
+
+# Make sure to have a recent version of pip and setuptools
 python -m pip install --upgrade pip setuptools
 
 # (from the project root directory)
-# install mobidicpy as an editable package with development dependencies
-python -m pip install --no-cache-dir --editable .[dev]
+# Install mobidicpy as an editable package with development and calibration dependencies
+# (the calibration dependencies are required to run the tests)
+python -m pip install --no-cache-dir --editable ".[dev,calibration]"
 ```
 
 Alternatively, if you prefer using the Makefile:
@@ -23,7 +27,7 @@ Alternatively, if you prefer using the Makefile:
 make install-dev
 ```
 
-Afterwards check that the install directory is present in the `PATH` environment variable.
+This also installs the documentation dependencies and downloads the PEST++ executables.
 
 ## Running the tests
 
@@ -99,7 +103,7 @@ make format
 
 To build the documentation locally, first make sure `mkdocs` and its dependencies are installed:
 ```shell
-python -m pip install .[doc]
+python -m pip install ".[doc]"
 ```
 
 Or using the Makefile:
@@ -137,27 +141,23 @@ make bump-minor  # bumps from e.g. 0.3.2 to 0.4.0
 make bump-patch  # bumps from e.g. 0.3.2 to 0.3.3
 ```
 
-After bumping the version, push the commit and tag to GitHub:
-
-```shell
-# --follow-tags pushes only annotated tags reachable from the commits being pushed
-git push origin main --follow-tags
-```
+Bump the version and commit the change to the `main` branch, then go to [Making a release](#making-a-release).
 
 ## Making a release
 
-This section describes how to make a release in 2 parts:
-
-1. Preparation
-2. Making a release on GitHub
+This section describes how to make a release:
 
 ### (1/2) Preparation
 
-1. Verify that the information in CITATION.cff is correct.
-2. Make sure the [version has been updated](#versioning).
-3. Run the unit tests with `pytest -v`
-
+1. Verify that the information in CITATION.cff is updated.
+2. Make sure the [version has been updated](#versioning) and pushed to `main`.
+3. Run the unit tests with `pytest -v`.
 
 ### (2/2) GitHub
 
-Make a [release on GitHub](https://github.com/mobidichydro/mobidicpy/releases/new). 
+Make a [release on GitHub](https://github.com/mobidichydro/mobidicpy/releases/new), creating a new tag `vX.Y.Z` (e.g. `v0.3.3`) with `main` as the target.
+
+Publishing the release (not marked as a pre-release) triggers the workflows that:
+
+- upload the package to [PyPI](https://pypi.org/project/mobidicpy/);
+- deploy the documentation for that version.
