@@ -455,8 +455,9 @@ hyetograph:
   a_raster: idf/a.tif        # IDF scale parameter
   n_raster: idf/n.tif        # IDF exponent
   k_raster: idf/k30.tif      # Return period factor (30-year event)
-  duration_hours: 100        # Total simulation duration
-  rainfall_duration: 5       # Rainfall event duration (<= duration_hours)
+  warmup_hours: 24           # Warm-up period before the rainfall (optional, default: 0)
+  duration_hours: 100        # Total simulation duration, excluding the warm-up
+  rainfall_duration: 5       # Rainfall event duration, from the end of the warm-up (<= duration_hours)
   timestep_hours: 1
   hyetograph_type: rectangular   # 'chicago' or 'rectangular'
   r_chicago: 0.5             # Peak position in [0, 1] (required for 'chicago')
@@ -471,6 +472,7 @@ $$DDF(t) = k_a \cdot k \cdot a \cdot t^n$$
 
 - Generating synthetic design storms from spatially distributed IDF parameters
 - Automatic resampling of IDF rasters to match model grid
+- Initial warm-up period to allow the initial conditions propagate, before the event
 - Rectangular hyetograph method
 
 ---
