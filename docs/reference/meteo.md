@@ -272,6 +272,8 @@ hyetograph:
 
 The forcing series spans `warmup_hours + duration_hours` and begins at `start_time`; the rainfall event begins at `start_time + warmup_hours`. The value of `warmup_hours` must be a multiple of `timestep_hours`.
 
+Each precipitation value of a design storm is applied from its timestamp over the full `timestep_hours` interval, also when the simulation time step is shorter. The simulation time step should be a submultiple of `timestep_hours`. Any other raster forcing is sampled with the nearest timestamp.
+
 ### Example 7: Generate hyetograph with manual parameters
 
 For more control over the hyetograph generation process:
