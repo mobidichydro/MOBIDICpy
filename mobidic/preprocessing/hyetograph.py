@@ -1084,6 +1084,7 @@ class HyetographGenerator:
             precipitation=precipitation,
             method=method,
             add_metadata=add_metadata,
+            timestep_hours=timestep_hours,
         )
 
         # Load as MeteoRaster
@@ -1100,6 +1101,7 @@ class HyetographGenerator:
         precipitation: np.ndarray,
         method: str = "chicago",
         add_metadata: dict | None = None,
+        timestep_hours: float | None = None,
     ) -> None:
         """Export hyetograph to CF-compliant NetCDF file.
 
@@ -1113,8 +1115,12 @@ class HyetographGenerator:
             method: Hyetograph construction method recorded in the file metadata
                 (default: "chicago")
             add_metadata: Optional dictionary of additional global attributes
+            timestep_hours: Time step in hours. If None, it is inferred from times
+                (1 hour if times contains a single element).
 
         Notes:
+            - The time step is recorded in the file, so that MeteoRaster applies each
+              precipitation value from its timestamp for the whole time step
             - Output follows CF-1.12 conventions
             - Includes CRS information as grid mapping variable
             - Precipitation units are mm/h (compatible with MeteoRaster)
@@ -1130,6 +1136,10 @@ class HyetographGenerator:
         """
         output_path = Path(output_path)
         logger.info(f"Writing hyetograph to NetCDF: {output_path}")
+
+        # Duration of the interval represented by each value
+        if timestep_hours is None:
+            timestep_hours = (times[1] - times[0]).total_seconds() / 3600 if len(times) > 1 else 1
 
         # Build coordinate arrays
         nrows, ncols = self.idf_params.shape
@@ -1167,6 +1177,7 @@ class HyetographGenerator:
                 "history": f"Created {datetime.now().isoformat()}",
                 "hyetograph_method": method,
                 "areal_reduction_factor": self.ka,
+                "design_storm_interval_seconds": float(timestep_hours * 3600),
             },
         )
 
