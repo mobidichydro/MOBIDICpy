@@ -1543,8 +1543,10 @@ in the config.</p>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Hyetograph start time</p>
-<p>In hyetograph mode, <code>--start</code> seeds the event start time. If it is omitted,
-the default reference start <code>2000-01-01</code> is used.</p>
+<p>In hyetograph mode, <code>--start</code> seeds the start time of the forcing series. If it is omitted,
+the default reference start <code>2000-01-01</code> is used. When <code>hyetograph.warmup_hours</code>
+is greater than zero, the series begins with the warm-up period and the rainfall
+starts <code>warmup_hours</code> after this time.</p>
 </div>
 <h3 id="mobidic-calibration"><code>mobidic calibration</code></h3>
 <p>Set up a PEST++ working directory from a calibration YAML config and
@@ -1598,7 +1600,7 @@ you build the forcing file independently of running a simulation.</p>
 <tbody>
 <tr>
 <td><code>--start</code></td>
-<td>Reference event start time (ISO date). Default: <code>2000-01-01</code>.</td>
+<td>Reference start time of the series, including the warm-up period (ISO date). Default: <code>2000-01-01</code>.</td>
 </tr>
 </tbody>
 </table>
