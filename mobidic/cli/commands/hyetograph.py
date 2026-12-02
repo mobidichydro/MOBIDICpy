@@ -26,7 +26,8 @@ def register(subparsers: _SubParsersAction) -> None:
     parser.add_argument(
         "--start",
         default=None,
-        help=f"Reference event start time (ISO date). Default: {DEFAULT_HYETOGRAPH_START.date()}.",
+        help="Reference start time of the series, including the warm-up period (ISO date). "
+        f"Default: {DEFAULT_HYETOGRAPH_START.date()}.",
     )
     add_log_level_arg(parser)
     parser.set_defaults(handler=run)
