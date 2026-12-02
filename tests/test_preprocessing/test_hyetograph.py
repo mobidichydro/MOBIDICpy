@@ -776,10 +776,63 @@ def test_hyetograph_from_config_warmup(sample_idf_rasters_different_resolution, 
     forcing = HyetographGenerator.from_config(config, base_path=tmp_path, start_time=start)
 
     assert forcing.start_date == start
-    assert forcing.end_date == start + timedelta(hours=33)
+    assert forcing.end_date == start + timedelta(hours=34)  # end of the last interval
     assert forcing.ds.attrs["warmup_hours"] == 10
     wet = np.nanmax(forcing.ds["precipitation"].values, axis=(1, 2)) > 0
     np.testing.assert_array_equal(np.flatnonzero(wet), np.arange(10, 15))
+    forcing.close()
+
+
+@pytest.mark.parametrize("preload", [True, False])
+@pytest.mark.parametrize("warmup", [0, 10])
+@pytest.mark.parametrize("timestep", [1, 2])
+@pytest.mark.parametrize("dt_minutes", [15, 30, 60])
+def test_hyetograph_interval_sampling(tmp_path, warmup, timestep, dt_minutes, preload):
+    """Sub-interval sampling conserves the storm depth and starts the rainfall on time."""
+    gen = HyetographGenerator(_uniform_params())
+    start = datetime(2000, 1, 1)
+    forcing = gen.generate_forcing(
+        duration_hours=6,
+        start_time=start,
+        output_path=tmp_path / "storm.nc",
+        method="chicago",
+        r_chicago=0,
+        timestep_hours=timestep,
+        warmup_hours=warmup,
+        preload=preload,
+    )
+    assert forcing.end_date == start + timedelta(hours=warmup + 6)
+
+    n_steps = (warmup + 6) * 60 // dt_minutes
+    times = [start + timedelta(minutes=i * dt_minutes) for i in range(n_steps)]
+    rain = np.array([forcing.get_timestep(t, "precipitation")[2, 2] for t in times])
+
+    assert np.isclose(rain.sum() * dt_minutes / 60, 2.0 * 30.0 * 6**0.5, rtol=1e-6)
+    assert times[np.flatnonzero(rain)[0]] == start + timedelta(hours=warmup)
+    forcing.close()
+
+
+def test_hyetograph_interval_sampling_outside_period(tmp_path):
+    """Outside the design storm the precipitation is zero and the basin mask is preserved."""
+    params = _uniform_params()
+    params.a[0, 0] = np.nan
+    start = datetime(2000, 1, 1)
+    forcing = HyetographGenerator(params).generate_forcing(4, start, tmp_path / "storm.nc", method="rectangular")
+    for time in (start - timedelta(minutes=15), start + timedelta(hours=4)):
+        grid = forcing.get_timestep(time, "precipitation")
+        assert np.isnan(grid[0, 0])
+        assert grid[2, 2] == 0.0
+    forcing.close()
+
+
+def test_hyetograph_single_timestep_interval(tmp_path):
+    """The interval is recorded also for a series with a single timestep."""
+    start = datetime(2000, 1, 1)
+    forcing = HyetographGenerator(_uniform_params()).generate_forcing(
+        2, start, tmp_path / "storm.nc", method="rectangular", timestep_hours=2
+    )
+    assert len(forcing.ds.time) == 1
+    assert forcing.end_date == start + timedelta(hours=2)
     forcing.close()
 
 
