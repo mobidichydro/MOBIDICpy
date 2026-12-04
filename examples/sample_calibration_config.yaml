@@ -30,8 +30,9 @@ calibration_period:
   start_date: "2023-11-01 00:00:00"
   end_date: "2023-11-04 23:45:00"
 
-# OPTIONAL: If true, the meteorological raster is produced on the first run and
-# reused in subsequent runs (faster forward runs).
+# OPTIONAL: If true, station forcing is interpolated once onto the model grid and cached in
+# working_dir/forcing_raster.nc for faster forward runs. The cache file is automatically
+# rebuilt when the station data, simulation period, grid or relevant settings change.
 # [boolean, default: false]
 use_raster_forcing: true
 
