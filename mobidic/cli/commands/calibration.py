@@ -31,6 +31,11 @@ def register(subparsers: _SubParsersAction) -> None:
         help="Only generate the PEST++ working directory; do not run PEST++.",
     )
     parser.add_argument(
+        "--rebuild-forcing",
+        action="store_true",
+        help="Force reinterpolation of the raster forcing (when using use_raster_forcing = True)",
+    )
+    parser.add_argument(
         "--workers",
         type=int,
         default=None,
@@ -86,7 +91,7 @@ def run(args) -> int:
         _maybe_preprocess(calib_config, config_path.parent, args.log_level)
 
     pest = pest_setup_cls(config_path)
-    working_dir = pest.setup()
+    working_dir = pest.setup(force_regenerate_forcing=args.rebuild_forcing)
     logger.success(f"PEST++ working directory ready: {working_dir}")
 
     if args.setup_only:

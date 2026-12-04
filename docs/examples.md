@@ -381,7 +381,9 @@ calibration_period:
   start_date: "2023-11-01 00:00:00"
   end_date: "2023-11-04 23:45:00"
 
-# Rasterize forcing once and reuse for all model evaluations (faster)
+# Interpolate station forcing onto the model grid once and reuse the raster for all
+# model evaluations. The raster is regenerated automatically if the station data,
+# simulation period or model grid changes.
 use_raster_forcing: true
 
 # Parameters (dot-notation keys into Arno.yaml)

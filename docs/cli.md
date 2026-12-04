@@ -115,13 +115,14 @@ Set up a PEST++ working directory from a calibration YAML config and
 [Calibration reference](reference/calibration.md) for the configuration format.
 
 ```bash
-mobidic calibration <calibration.yaml> [--preprocess] [--setup-only] [--workers N] [--log-level LEVEL]
+mobidic calibration <calibration.yaml> [--preprocess] [--setup-only] [--rebuild-forcing] [--workers N] [--log-level LEVEL]
 ```
 
 | Option | Description |
 | --- | --- |
 | `--preprocess` | Run GIS preprocessing for the referenced MOBIDIC config before setup. |
 | `--setup-only` | Only generate the PEST++ working directory; do not run PEST++. |
+| `--rebuild-forcing` | Force regeneration of the cached rasterized forcing (when using `use_raster_forcing`). |
 | `--workers N` | Number of parallel workers (default: from the config, or all available CPUs). |
 
 !!! warning "Requires the calibration extra dependencies"

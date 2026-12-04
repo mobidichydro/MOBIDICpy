@@ -35,6 +35,11 @@ class TestArgumentParsing:
         args = build_parser().parse_args(["calibration", "calib.yaml", "--setup-only", "--workers", "4"])
         assert args.setup_only is True
         assert args.workers == 4
+        assert args.rebuild_forcing is False
+
+    def test_calibration_rebuild_forcing_flag(self):
+        args = build_parser().parse_args(["calibration", "calib.yaml", "--rebuild-forcing"])
+        assert args.rebuild_forcing is True
 
     def test_invalid_log_level_rejected(self):
         with pytest.raises(SystemExit):
