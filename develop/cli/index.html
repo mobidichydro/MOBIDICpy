@@ -1552,7 +1552,7 @@ starts <code>warmup_hours</code> after this time.</p>
 <p>Set up a PEST++ working directory from a calibration YAML config and
 (optionally) run the configured PEST++ tool. See the
 <a href="../reference/calibration/">Calibration reference</a> for the configuration format.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>mobidic<span class="w"> </span>calibration<span class="w"> </span>&lt;calibration.yaml&gt;<span class="w"> </span><span class="o">[</span>--preprocess<span class="o">]</span><span class="w"> </span><span class="o">[</span>--setup-only<span class="o">]</span><span class="w"> </span><span class="o">[</span>--workers<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--log-level<span class="w"> </span>LEVEL<span class="o">]</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>mobidic<span class="w"> </span>calibration<span class="w"> </span>&lt;calibration.yaml&gt;<span class="w"> </span><span class="o">[</span>--preprocess<span class="o">]</span><span class="w"> </span><span class="o">[</span>--setup-only<span class="o">]</span><span class="w"> </span><span class="o">[</span>--rebuild-forcing<span class="o">]</span><span class="w"> </span><span class="o">[</span>--workers<span class="w"> </span>N<span class="o">]</span><span class="w"> </span><span class="o">[</span>--log-level<span class="w"> </span>LEVEL<span class="o">]</span>
 </code></pre></div>
 <table>
 <thead>
@@ -1569,6 +1569,10 @@ starts <code>warmup_hours</code> after this time.</p>
 <tr>
 <td><code>--setup-only</code></td>
 <td>Only generate the PEST++ working directory; do not run PEST++.</td>
+</tr>
+<tr>
+<td><code>--rebuild-forcing</code></td>
+<td>Force regeneration of the cached rasterized forcing (when using <code>use_raster_forcing</code>).</td>
 </tr>
 <tr>
 <td><code>--workers N</code></td>
